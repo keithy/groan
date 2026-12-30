@@ -22,7 +22,9 @@ s_opts=\
 --alias[=<name>]     install shell alias/helper function in ~/.bash_profile ; (default name: ${g_cmd:-tool})
 --unalias[=<name>]   remove installed shell alias/helper from ~/.bash_profile ; (or --uninstall)
 --completion[=<name>] generate autocompletion snippet (or install with --confirm) ;
---link [path]        create symbolic link in system PATH ; (default: ${INSTALL_PATH:-/usr/local/bin})
+--link [path]        create symbolic link in system PATH ; (default: ${INSTALL_PATH:-~/.local/bin})
+--user               create the symbolic link in the user's own PATH ; (~/.local/bin)
+--system             create the symbolic link in the machine's PATH ; (/usr/local/bin)
 --unlink             remove installed symbolic link from system PATH ;
 --force | -f         overwrite existing symlink when using --link ;
 "
@@ -32,6 +34,8 @@ s_usage=\
 $breadcrumbs --unalias [name] --confirm        ; remove alias from ~/.bash_profile
 $breadcrumbs --completion [name]               ; print completion snippet (for eval)
 $breadcrumbs --completion [name] --confirm     ; install completion into ~/.bash_profile
+$breadcrumbs --user --confirm     ; create symlink in the user's own PATH
+$breadcrumbs --system --confirm   ; create symlink in the machine's PATH
 $breadcrumbs [--link] --confirm  ; create symlink in the install path
 $breadcrumbs [--link] -f -Y      ; overwrite existing symlink in the install path
 $breadcrumbs <path> --link -f -Y  ; create the symlink in this path instead
@@ -66,16 +70,22 @@ ADDLINK=false
 UNLINK=false
 FORCELINK=false
 aliasName="$g_cmd"
+
+# The two well-known destinations.
+#
+# A user-level directory needs no sudo and is the user's to remove; a
+# system one is shared and belongs to the machine. Which is right
+# depends on where the tool lives, so both are named and the operator
+# chooses.
+USER_INSTALL_PATH="${HOME}/.local/bin"
+SYSTEM_INSTALL_PATH="/usr/local/bin"
+
 # Where the symlink goes.
 #
-# The destination is the environment's, so that the tool's own
-# installation decides it rather than the command. A user-level
-# directory is the right answer for a tool that lives in the user's
-# own checkout — it needs no sudo, and it is theirs to remove.
-#
-# The argument still wins: "--link <path>" and a bare path are
-# explicit, and an explicit thing beats a default.
-installPath="${INSTALL_PATH:-/usr/local/bin}"
+# The environment has the last word when nothing more explicit says
+# otherwise, so that the tool's own installation can decide it once
+# and every invocation after that agrees.
+installPath="${INSTALL_PATH:-${USER_INSTALL_PATH}}"
 
 # And a tilde in it is a home directory, not a directory named "~".
 #
@@ -112,6 +122,16 @@ do
         if [[ "$arg" == --link=* ]]; then
             installPath="${arg#--link=}"
         fi
+    ;;
+    --user)
+        # The user's own directory.
+        ADDLINK=true
+        installPath="$USER_INSTALL_PATH"
+    ;;
+    --system)
+        # The machine's shared directory.
+        ADDLINK=true
+        installPath="$SYSTEM_INSTALL_PATH"
     ;;
     --unlink)
         UNLINK=true
@@ -198,7 +218,7 @@ fi
 
 if $ADDLINK; then
     if [[ "$installPath" = "" ]]; then
-        echo "No destination specified, try (${INSTALL_PATH:-/usr/local/bin})"
+        echo "No destination specified, try (--user or --system)"
         exit 1
     fi
 
