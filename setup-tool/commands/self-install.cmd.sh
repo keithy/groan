@@ -22,9 +22,9 @@ s_opts=\
 --alias[=<name>]     install shell alias/helper function in ~/.bash_profile ; (default name: ${g_cmd:-tool})
 --unalias[=<name>]   remove installed shell alias/helper from ~/.bash_profile ; (or --uninstall)
 --completion[=<name>] generate autocompletion snippet (or install with --confirm) ;
---link [path]        create symbolic link in system PATH ; (default: ${INSTALL_PATH:-~/.local/bin})
---user               create the symbolic link in the user's own PATH ; (~/.local/bin)
---system             create the symbolic link in the machine's PATH ; (/usr/local/bin)
+--link [path]        create symbolic link in system PATH ; (default: ${USER_BIN:-~/.local/bin})
+--user               create the symbolic link in the user's own PATH ; (${USER_BIN:-~/.local/bin})
+--system             create the symbolic link in the machine's PATH ; (${SYSTEM_BIN:-/usr/local/bin})
 --unlink             remove installed symbolic link from system PATH ;
 --force | -f         overwrite existing symlink when using --link ;
 "
@@ -77,15 +77,18 @@ aliasName="$g_cmd"
 # system one is shared and belongs to the machine. Which is right
 # depends on where the tool lives, so both are named and the operator
 # chooses.
-USER_INSTALL_PATH="${HOME}/.local/bin"
-SYSTEM_INSTALL_PATH="/usr/local/bin"
-
-# Where the symlink goes.
 #
-# The environment has the last word when nothing more explicit says
-# otherwise, so that the tool's own installation can decide it once
-# and every invocation after that agrees.
-installPath="${INSTALL_PATH:-${USER_INSTALL_PATH}}"
+# Both are settable and overridable, so that a machine which puts
+# its user's tools somewhere else can say so. Nothing sets them here,
+# so the defaults are what is used.
+USER_BIN="${USER_BIN:-${HOME}/.local/bin}"
+SYSTEM_BIN="${SYSTEM_BIN:-/usr/local/bin}"
+
+# Where the symlink goes, when nothing more explicit says otherwise.
+#
+# The user's own directory is the default: it needs no sudo, and it
+# is theirs to remove.
+installPath="$USER_BIN"
 
 # And a tilde in it is a home directory, not a directory named "~".
 #
@@ -126,12 +129,12 @@ do
     --user)
         # The user's own directory.
         ADDLINK=true
-        installPath="$USER_INSTALL_PATH"
+        installPath="$USER_BIN"
     ;;
     --system)
         # The machine's shared directory.
         ADDLINK=true
-        installPath="$SYSTEM_INSTALL_PATH"
+        installPath="$SYSTEM_BIN"
     ;;
     --unlink)
         UNLINK=true
