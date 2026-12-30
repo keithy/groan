@@ -22,7 +22,7 @@ s_opts=\
 --alias[=<name>]     install shell alias/helper function in ~/.bash_profile ; (default name: ${g_cmd:-tool})
 --unalias[=<name>]   remove installed shell alias/helper from ~/.bash_profile ; (or --uninstall)
 --completion[=<name>] generate autocompletion snippet (or install with --confirm) ;
---link [path]        create symbolic link in system PATH ; (default: /usr/local/bin)
+--link [path]        create symbolic link in system PATH ; (default: ${INSTALL_PATH:-/usr/local/bin})
 --unlink             remove installed symbolic link from system PATH ;
 --force | -f         overwrite existing symlink when using --link ;
 "
@@ -32,8 +32,9 @@ s_usage=\
 $breadcrumbs --unalias [name] --confirm        ; remove alias from ~/.bash_profile
 $breadcrumbs --completion [name]               ; print completion snippet (for eval)
 $breadcrumbs --completion [name] --confirm     ; install completion into ~/.bash_profile
-$breadcrumbs [/usr/local/bin] --link --confirm ; create symlink in target PATH directory
-$breadcrumbs [/usr/local/bin] --link -f -Y     ; overwrite existing symlink in target PATH directory
+$breadcrumbs [--link] --confirm  ; create symlink in the install path
+$breadcrumbs [--link] -f -Y      ; overwrite existing symlink in the install path
+$breadcrumbs <path> --link -f -Y  ; create the symlink in this path instead
 $breadcrumbs --unlink --confirm                ; remove installed symlink from PATH"
 
 $METADATAONLY && return
@@ -65,7 +66,22 @@ ADDLINK=false
 UNLINK=false
 FORCELINK=false
 aliasName="$g_cmd"
-installPath="/usr/local/bin"
+# Where the symlink goes.
+#
+# The destination is the environment's, so that the tool's own
+# installation decides it rather than the command. A user-level
+# directory is the right answer for a tool that lives in the user's
+# own checkout — it needs no sudo, and it is theirs to remove.
+#
+# The argument still wins: "--link <path>" and a bare path are
+# explicit, and an explicit thing beats a default.
+installPath="${INSTALL_PATH:-/usr/local/bin}"
+
+# And a tilde in it is a home directory, not a directory named "~".
+#
+# The PATH check below compares this against $PATH, and PATH holds the
+# expanded form, so the expansion has to happen before it.
+installPath="${installPath/#\~/$HOME}"
 
 for arg in "$@"
 do
@@ -182,7 +198,7 @@ fi
 
 if $ADDLINK; then
     if [[ "$installPath" = "" ]]; then
-        echo "No destination specified, try (/usr/local/bin)"
+        echo "No destination specified, try (${INSTALL_PATH:-/usr/local/bin})"
         exit 1
     fi
 
