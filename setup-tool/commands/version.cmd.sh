@@ -20,7 +20,9 @@ function print_git_version () {
 
 print_git_version "${g_cmd:-tool}" "$g_dir"
 
-if [[ -d "$g_dir/.gitmodules" && -f "$g_dir/.gitmodules" ]]; then
+# .gitmodules is a FILE. Testing it for being a directory is false
+# always, and the submodules were never listed.
+if [[ -f "$g_dir/.gitmodules" ]]; then
     while read -r sm_path; do
         if [[ -n "$sm_path" && -d "$g_dir/$sm_path" ]]; then
             print_git_version "  ${sm_path##*/}" "$g_dir/$sm_path"
